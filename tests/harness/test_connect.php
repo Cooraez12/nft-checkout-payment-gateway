@@ -13,7 +13,7 @@ require_once $GLOBALS['plugin_dir'] . '/includes/rt-nft-checkout-connect-setup.p
 $fail = 0;
 function check($name, $cond) { global $fail; echo ($cond ? 'PASS ' : 'FAIL ') . $name . "\n"; if (!$cond) $fail++; }
 
-$GLOBALS['options'][RTNFCH_SETTINGS_OPTION] = ['sandbox' => 'yes'];
+$GLOBALS['options'][RTNFCH_SETTINGS_OPTION] = serialize(['sandbox' => 'yes']); // stored as a string on some sites
 $GLOBALS['options'][RTNFCH_ACCOUNTS_OPTION] = [];
 check('test mode on = test', 'test' === rtnfch_connect_mode());
 
@@ -34,6 +34,16 @@ $accounts = rtnfch_get_accounts();
 check('same live key: existing account updated', 1 === count($accounts) && 'Mine' === $accounts[0]['title'] && 'dsk.L2' === $accounts[0]['live_secret_key']);
 
 rtnfch_connect_forget('live');
-check('disconnect removes an account left with no keys', [] === rtnfch_get_accounts());
+$accounts = rtnfch_get_accounts();
+check('disconnect keeps a hand-entered account and its keys', 1 === count($accounts) && 'dpk.L' === $accounts[0]['live_public_key']);
+
+// An account Connect made is last in line, and Disconnect removes it.
+$GLOBALS['options'][RTNFCH_ACCOUNTS_OPTION][0]['priority'] = 3;
+rtnfch_connect_save(['mode' => 'test', 'business_name' => 'Acme', 'public_key' => 'dpk.T', 'secret_key' => 'dsk.T']);
+$accounts = rtnfch_get_accounts();
+check('connected account comes after hand accounts', 2 === count($accounts) && 4 === $accounts[1]['priority']);
+rtnfch_connect_forget('test');
+$accounts = rtnfch_get_accounts();
+check('disconnect removes the account Connect made', 1 === count($accounts) && 'Mine' === $accounts[0]['title']);
 echo $fail ? "$fail failed\n" : "all passed\n";
 exit($fail ? 1 : 0);
