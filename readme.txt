@@ -6,7 +6,7 @@ Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 6.5.4
 WC tested up to: 11.3
-Stable tag: 1.0.10
+Stable tag: 1.0.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,9 @@ Yes. Turn on sandbox mode and enter the sandbox keys from your RT dashboard. No 
 2. The settings screen with a payment account added.
 
 == Changelog ==
+
+= 1.0.11 =
+* Connect with RT: one click sets up your keys. Nothing to copy or paste.
 
 = 1.0.10 =
 * After checkout, shoppers see the "Almost done – check your email" page at the top of the order page, with the order, total, email and voucher steps, in block and classic checkouts and block themes.

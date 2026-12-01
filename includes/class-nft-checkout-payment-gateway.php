@@ -758,12 +758,6 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 	}
 
 	public function rtnfch_get_form_fields() {
-		$dev_instructions_link = sprintf(
-			'<strong><a class="rt-nft-checkout-instructions-url" href="%s" target="_blank" rel="noopener noreferrer">%s</a></strong><br>',
-			esc_url($this->base_url . '/developer'),
-			esc_html__('Open the Developers page in RT', 'rt-nft-checkout')
-		);
-
 		return apply_filters('rtnfch_woocommerce_gateway_settings_fields_' . $this->id, [
 
 			'enabled' => [
@@ -789,13 +783,19 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 				'desc_tip'    => true,
 			],
 
+			// Connect with RT (1 Dec 2026): keys are set up by one click, never pasted.
+			'rt_connect' => [
+				'title' => __('RT account', 'rt-nft-checkout'),
+				'type'  => 'rt_connect',
+			],
+
 			'instructions' => [
 				'title'       => __('How to set up', 'rt-nft-checkout'),
 				'type'        => 'title',
 				'description' => wp_kses(
-					__('1. Copy your keys from RT (Developers).', 'rt-nft-checkout') . ' ' . $dev_instructions_link .
-					esc_html__('2. Under Payment accounts below, press Add account and paste the keys.', 'rt-nft-checkout') . '<br>' .
-					esc_html__('3. Press Save changes. The account status shows whether RT accepted the keys.', 'rt-nft-checkout') . '<br><br>' .
+					esc_html__('1. Choose Test mode below if you are testing, and press Save changes.', 'rt-nft-checkout') . '<br>' .
+					esc_html__('2. Press Connect with RT above, sign in to RT and press Connect. Your keys are set up for you.', 'rt-nft-checkout') . '<br>' .
+					esc_html__('3. Your payment account appears below. Its status shows when RT has approved it.', 'rt-nft-checkout') . '<br><br>' .
 					'<strong>' . esc_html__('Refunds:', 'rt-nft-checkout') . '</strong> ' .
 					esc_html__('refund a card payment in RT, not in WooCommerce. Open the payment in your RT account and refund it there.', 'rt-nft-checkout'),
 					['a' => ['href' => true, 'target' => true, 'class' => true, 'rel' => true], 'strong' => [], 'br' => []]
@@ -858,6 +858,16 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 			],
 
 		], $this);
+	}
+
+	/** The Connect with RT box (a big button, or "Connected to <business>"). */
+	public function generate_rt_connect_html($key, $data) {
+		$connect = $GLOBALS['rtnfch_connect'] ?? null;
+		if (!$connect) {
+			return '';
+		}
+		return '<tr valign="top"><th scope="row" class="titledesc">' . esc_html($data['title'] ?? '') . '</th><td class="forminp">'
+			. $connect->box_html() . '</td></tr>';
 	}
 
 	public function generate_accounts_repeater_html($key, $data) {
