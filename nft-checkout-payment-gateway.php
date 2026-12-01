@@ -7,7 +7,7 @@
  * Author URI: https://rt.app/
  * Text Domain: rt-nft-checkout
  * Plugin URI: https://rt.app/developers/
- * Version: 1.0.10
+ * Version: 1.0.11
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
@@ -47,6 +47,7 @@ require_once RTNFCH_GATEWAY_PLUGIN_DIR . 'includes/class-nft-checkout-payment-ga
 require_once RTNFCH_GATEWAY_PLUGIN_DIR . 'includes/class-nft-checkout-payment-state-engine.php';
 require_once RTNFCH_GATEWAY_PLUGIN_DIR . 'includes/class-nft-checkout-payment-gateway-rest-api.php';
 require_once RTNFCH_GATEWAY_PLUGIN_DIR . 'includes/class-nft-checkout-payment-gateway-loader.php';
+require_once RTNFCH_GATEWAY_PLUGIN_DIR . 'includes/rt-nft-checkout-connect-setup.php';
 
 // Declare HPOS and block checkout compatibility (NFT-18)
 add_action('before_woocommerce_init', function () {

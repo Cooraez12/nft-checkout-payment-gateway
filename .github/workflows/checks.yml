@@ -23,3 +23,5 @@ jobs:
         run: php -n -d extension=ctype tests/harness/test_voucher_page.php .
       - name: Order-received page and Resend voucher (BANK-1165)
         run: php -n -d extension=ctype tests/harness/test_order_received_page.php .
+      - name: Connect with RT
+        run: php -n -d extension=ctype tests/harness/test_connect.php .
