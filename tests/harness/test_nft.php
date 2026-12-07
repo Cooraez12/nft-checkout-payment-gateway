@@ -36,6 +36,7 @@ function reset_world() {
 	$GLOBALS['http_log'] = [];
 	$GLOBALS['mails'] = [];
 	$GLOBALS['notices'] = [];
+	$GLOBALS['doing'] = '';
 	$GLOBALS['http'] = function ($url, $args) { return ['response' => ['code' => 200], 'body' => json_encode(['status' => false, 'message' => 'Transaction not found'])]; };
 	$order = new WC_Order(123);
 	$order->update_meta_data('_rtnfch_account_public_key', PUB_LIVE);
@@ -341,6 +342,50 @@ $order->method = 'cod';
 $order->update_status('cancelled');
 rtnfch_cancel_unpaid_order_action(123);
 check('C6 another gateway\'s order is left alone', count($cancel_calls()) === 0);
+
+echo "== BANK-1211: ran out of time (WooCommerce timer) -> expired; owner cancel -> canceled; failed -> failed\n";
+$expired_ok = ['status' => true, 'updated_status' => 'expired', 'message' => 'The payment link ran out of time and is now closed as expired.'];
+$notes_with = fn($order, $needle) => count(array_filter($order->get_notes(), fn($n) => str_contains($n, $needle)));
+$sent_status = function () use ($cancel_calls) { $c = $cancel_calls(); return json_decode($c[0][2]['body'] ?? '{}', true)['status'] ?? null; };
+
+$order = reset_world(); $GLOBALS['http'] = $cancel_http($expired_ok);
+$order->update_meta_data('_rtnfch_pay_id', base64_encode(UUID));
+$order->update_status('cancelled');
+$GLOBALS['doing'] = 'woocommerce_cancel_unpaid_orders';
+rtnfch_cancel_unpaid_order_action(123);
+check('E1 the unpaid-order timer tells RT "expired"', count($cancel_calls()) === 1 && $sent_status() === 'expired', (string) $sent_status());
+check('E1b the order says the link ran out and was closed as expired, once', $notes_with($order, 'closed as expired in your RT account') === 1 && $notes_with($order, 'cancelled in your RT account') === 0 && $notes_with($order, 'could not be stopped') === 0, implode(' | ', $order->get_notes()));
+check('E1c the duplicate guard remembers the expired call', $order->get_meta('_rtnfch_cancelled_link_uuid') === (json_decode($cancel_calls()[0][2]['body'] ?? '{}', true)['order_uuid'] ?? '?') . ':expired');
+rtnfch_cancel_unpaid_order_action(123);
+check('E2 the same expired fire twice: RT is called once and the note is written once', count($cancel_calls()) === 1 && $notes_with($order, 'closed as expired') === 1);
+
+$order = reset_world(); $GLOBALS['http'] = $cancel_http($cancelled_ok);
+$order->update_meta_data('_rtnfch_pay_id', base64_encode(UUID));
+$order->update_status('cancelled');
+$GLOBALS['doing'] = 'woocommerce_order_status_cancelled';
+rtnfch_cancel_unpaid_order_action(123);
+check('E3 a shop owner\'s own cancel (timer not running) still tells RT "canceled"', $sent_status() === 'canceled' && $notes_with($order, 'cancelled in your RT account') === 1 && $notes_with($order, 'expired') === 0, (string) $sent_status());
+
+$order = reset_world(); $GLOBALS['http'] = $cancel_http($cancelled_ok);
+$order->update_meta_data('_rtnfch_pay_id', base64_encode(UUID));
+$order->update_status('failed');
+$GLOBALS['doing'] = 'woocommerce_cancel_unpaid_orders';
+rtnfch_cancel_unpaid_order_action(123);
+check('E4 a failed order still tells RT "failed", even while the timer runs', $sent_status() === 'failed' && $notes_with($order, 'expired') === 0, (string) $sent_status());
+
+$order = reset_world(); $GLOBALS['http'] = $cancel_http($expired_ok);
+$order->update_meta_data('_rtnfch_pay_id', base64_encode(UUID));
+$order->update_status('cancelled');
+rtnfch_cancel_unpaid_order_action(123);
+check('E5 owner cancels after the deadline: RT answers expired and the note follows RT', $sent_status() === 'canceled' && $notes_with($order, 'closed as expired in your RT account') === 1 && $notes_with($order, 'cancelled in your RT account') === 0);
+
+$order = reset_world(); $GLOBALS['http'] = $cancel_http(['status' => false, 'updated_status' => 'reconciliation_required', 'message' => 'Payment has started.']);
+$order->update_meta_data('_rtnfch_pay_id', base64_encode(UUID));
+$order->update_status('cancelled');
+$GLOBALS['doing'] = 'woocommerce_cancel_unpaid_orders';
+rtnfch_cancel_unpaid_order_action(123);
+check('E6 timer fires while the card payment is going through: RT refuses, the order says it could not be stopped', $sent_status() === 'expired' && $notes_with($order, 'could not be stopped') === 1 && $notes_with($order, 'closed as expired') === 0 && $order->get_meta('_rtnfch_cancelled_link_uuid') === '');
+$GLOBALS['doing'] = '';
 
 
 echo "== N-1: one paid transition under concurrency (GET_LOCK, fresh read, dedupe after the lock)\n";

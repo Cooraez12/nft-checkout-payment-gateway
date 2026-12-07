@@ -36,6 +36,9 @@ function add_action($hook, $cb, $p = 10, $a = 1) { $GLOBALS['hooks'][$hook][] = 
 function add_filter($hook, $cb, $p = 10, $a = 1) { $GLOBALS['hooks'][$hook][] = $cb; }
 function apply_filters($hook, $value) { return $value; }
 function did_action($hook) { return 0; }
+// BANK-1211: the hook WordPress is running ('' = none: a shop owner's own cancel).
+$GLOBALS['doing'] = '';
+function doing_action($hook = null) { return ($GLOBALS['doing'] ?? '') !== '' && ($hook === null || $GLOBALS['doing'] === $hook); }
 function current_filter() { return ''; }
 function register_rest_route($ns, $route, $args) { $GLOBALS['routes'][$ns . $route] = $args; }
 function register_activation_hook($f, $cb) {}

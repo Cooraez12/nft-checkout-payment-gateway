@@ -7,7 +7,7 @@
  * Author URI: https://rt.app/
  * Text Domain: rt-nft-checkout
  * Plugin URI: https://rt.app/developers/
- * Version: 1.0.11
+ * Version: 1.0.12
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
@@ -228,10 +228,11 @@ function rtnfch_cancel_unpaid_order_action($order_id)
 		$order->update_meta_data('_rtnfch_cancelled_link_uuid', $sync_signature);
 		if (in_array($target_api_status, ['canceled', 'expired'], true) && !$order->get_meta('_rtnfch_rt_cancel_noted')) {
 			$order->update_meta_data('_rtnfch_rt_cancel_noted', 'yes');
-			$order->add_order_note(
-				'<strong>NFT Checkout</strong><br><br>' .
-				esc_html__('The order was cancelled, so its card payment link was cancelled in your RT account too. The customer can no longer pay with the e-mail RT sent them.', 'rt-nft-checkout')
-			);
+			// BANK-1211: RT answers "expired" when the link ran out of time.
+			$note = $updated_status === 'expired'
+				? esc_html__('The customer did not pay in time, so the order was cancelled and its card payment link was closed as expired in your RT account. The customer can no longer pay with the e-mail RT sent them.', 'rt-nft-checkout')
+				: esc_html__('The order was cancelled, so its card payment link was cancelled in your RT account too. The customer can no longer pay with the e-mail RT sent them.', 'rt-nft-checkout');
+			$order->add_order_note('<strong>NFT Checkout</strong><br><br>' . $note);
 		}
 		$order->save();
 	} elseif ($api_ok && in_array($target_api_status, ['canceled', 'expired'], true) && $updated_status === 'reconciliation_required') {
