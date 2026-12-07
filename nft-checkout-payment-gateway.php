@@ -139,6 +139,11 @@ function rtnfch_cancel_unpaid_order_action($order_id)
 	}
 
 	$target_api_status = ($current_status === 'failed') ? 'failed' : 'canceled';
+	// BANK-1211: WooCommerce's own unpaid-order timer closed the order. Nobody
+	// cancelled it; it ran out of time, so RT closes the link as expired.
+	if ($target_api_status === 'canceled' && doing_action('woocommerce_cancel_unpaid_orders')) {
+		$target_api_status = 'expired';
+	}
 
 	$uuid = '';
 	if (class_exists('RTNFCH_GATEWAY_Loader')) {
@@ -221,7 +226,7 @@ function rtnfch_cancel_unpaid_order_action($order_id)
 
 	if ($api_ok && !empty($decoded_response['status'])) {
 		$order->update_meta_data('_rtnfch_cancelled_link_uuid', $sync_signature);
-		if ($target_api_status === 'canceled' && !$order->get_meta('_rtnfch_rt_cancel_noted')) {
+		if (in_array($target_api_status, ['canceled', 'expired'], true) && !$order->get_meta('_rtnfch_rt_cancel_noted')) {
 			$order->update_meta_data('_rtnfch_rt_cancel_noted', 'yes');
 			$order->add_order_note(
 				'<strong>NFT Checkout</strong><br><br>' .
@@ -229,7 +234,7 @@ function rtnfch_cancel_unpaid_order_action($order_id)
 			);
 		}
 		$order->save();
-	} elseif ($api_ok && $target_api_status === 'canceled' && $updated_status === 'reconciliation_required') {
+	} elseif ($api_ok && in_array($target_api_status, ['canceled', 'expired'], true) && $updated_status === 'reconciliation_required') {
 		// RT refused: the customer's card payment is already going through (or
 		// went through). The order sync will bring the result back here.
 		if (!$order->get_meta('_rtnfch_rt_cancel_refused_noted')) {
