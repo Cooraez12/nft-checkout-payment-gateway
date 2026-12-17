@@ -81,6 +81,9 @@ check('V6 a script in the shop name is escaped', !str_contains(rtnfch_voucher_no
 
 // Setting: default off (voucher page), on sends the shopper straight to the voucher link.
 $gw = new RTNFCH_GATEWAY();
+// The RT logo: WooCommerce's Payments list reads ->icon; the checkout shows get_icon().
+check('L1 the gateway names the bundled RT logo', $gw->icon === 'https://shop.test/wp-content/plugins/rt-nft-checkout/assets/images/rt-logo.svg' && is_file(dirname(__DIR__, 2) . '/assets/images/rt-logo.svg') && is_file(dirname(__DIR__, 2) . '/assets/images/rt-logo.png'));
+check('L2 checkout shows the RT logo at 24px with alt text RT', $gw->get_icon() === '<img src="' . $gw->icon . '" alt="RT" width="24" height="24" />');
 $fields = $gw->rtnfch_get_form_fields();
 check('S1 "Skip voucher page" setting exists, off by default', ($fields['skip_voucher_page']['type'] ?? '') === 'checkbox' && ($fields['skip_voucher_page']['default'] ?? '') === 'no');
 

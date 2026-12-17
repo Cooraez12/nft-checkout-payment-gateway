@@ -84,6 +84,7 @@ class RTNFCH_Blocks_Gateway extends AbstractPaymentMethodType {
 			'id'                    => $this->name,
 			'title'                 => sanitize_text_field($title),
 			'description'           => wp_kses_post($description),
+			'icon'                  => plugin_dir_url(RTNFCH_GATEWAY_FILE) . 'assets/images/rt-logo.svg',
 			'supports'              => ['products'],
 			'isActive'              => $is_active,
 			'can_pay'               => $is_active,
