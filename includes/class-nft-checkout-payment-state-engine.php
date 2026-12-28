@@ -264,7 +264,7 @@ class RTNFCH_State_Engine
                 $order->set_transaction_id($payment_token);
                 $order->set_date_paid(time());
                 $order->update_meta_data('_rtnfch_success_note_added', 'yes'); // this note replaces it
-                $order->update_status('on-hold', '<strong>NFT Checkout</strong><br><br>' . esc_html__('The customer paid for this order after it was cancelled. We kept the payment for you and put the order on hold. Send the goods, or give the money back: open this payment in Transactions in your RT account and ask for a refund.', 'rt-nft-checkout') . '<br><br>');
+                $order->update_status('on-hold', '<strong>NFT Checkout</strong><br><br>' . esc_html__('The card payment for this order arrived after the order was cancelled. We kept the payment for you and put the order on hold. Send the goods, or give the money back: open this payment in Transactions in your RT account and ask for a refund.', 'rt-nft-checkout') . '<br><br>');
             } elseif ($state === 'success') {
                 // payment_complete() records the transaction id and paid date,
                 // reduces stock and moves the order to processing/completed the

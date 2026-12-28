@@ -251,7 +251,11 @@ class RTNFCH_GATEWAY_REST_API
 			$wc_status = $order ? $order->get_status() : 'pending';
 			if (in_array($wc_status, ['failed', 'cancelled'], true)) {
 				if (function_exists('wc_add_notice') && function_exists('WC') && WC() && WC()->session) {
-					wc_add_notice(__('Your card payment was not completed, so you have not been charged. Please try again or choose another payment method.', 'rt-nft-checkout'), 'error');
+					// The shop closed the order and RT did not say the payment ended: it may still arrive.
+					$may_be_paid = $wc_status === 'cancelled' && !in_array($order->get_meta('_rtnfch_state'), ['cancelled', 'failed'], true);
+					wc_add_notice($may_be_paid
+						? __('This order is closed. If your card was charged, do not pay again. Contact the shop.', 'rt-nft-checkout')
+						: __('Your card payment was not completed, so you have not been charged. Please try again or choose another payment method.', 'rt-nft-checkout'), 'error');
 				}
 				wp_safe_redirect(wc_get_checkout_url());
 			} else {

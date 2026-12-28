@@ -297,6 +297,12 @@ check('L3 the same message a day later: on hold, no second note', $code === 200 
 $order->update_status('completed'); $GLOBALS['transients'] = []; $send(['sent_at' => 'later']);
 check('L4 ... and after the owner completed it: stays completed', $order->get_status() === 'completed' && count($order->get_notes()) === $before + 1, $order->get_status());
 
+foreach (['pending' => false, 'processing' => false, 'success' => false, 'cancelled' => true, 'failed' => true] as $rt_said => $not_charged) {
+	$order = reset_world(); $issue_voucher($order, '123-1', 'v_1'); $order->update_status('cancelled'); $order->update_meta_data('_rtnfch_state', $rt_said);
+	$out = get_return(['order_id' => 123, 'key' => $order->get_order_key()]); $said = implode(' ', array_column($GLOBALS['notices'], 1));
+	check("L5 the buyer comes back, the shop closed the order, RT last said $rt_said: " . ($not_charged ? 'not charged, try again' : 'do not pay again'), str_contains($said, 'not been charged') === $not_charged && str_contains($said, 'do not pay again') === !$not_charged, $said);
+}
+
 echo "== Retry payment: status lookup asks about the newest payment\n";
 $order = reset_world(); $GLOBALS["http"] = $sync_http;
 $issue_voucher($order, '123-1', 'v_1');

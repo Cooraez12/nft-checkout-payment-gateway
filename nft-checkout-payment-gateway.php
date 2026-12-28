@@ -285,7 +285,9 @@ function rtnfch_cancel_unpaid_order_action($order_id)
 			$order->update_meta_data('_rtnfch_rt_cancel_refused_noted', 'yes');
 			$order->add_order_note(
 				'<strong>NFT Checkout</strong><br><br>' .
-				esc_html__('This order was cancelled while the customer\'s card payment was already going through, so the payment could not be stopped. If the payment succeeds, this order is put on hold: send the goods, or give the money back.', 'rt-nft-checkout')
+				(rtnfch_was_paid($order)
+					? esc_html__('This order was already paid. Cancelling it does not give the money back. To give back a card payment, open it in Transactions in your RT account and ask for a refund.', 'rt-nft-checkout')
+					: esc_html__('This order was cancelled while the customer\'s card payment was already going through, so the payment could not be stopped. If the payment succeeds, this order is put on hold: send the goods, or give the money back.', 'rt-nft-checkout'))
 			);
 			$order->save();
 		}

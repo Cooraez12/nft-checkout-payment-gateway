@@ -130,6 +130,7 @@ Your secret API keys are stored in your WordPress database and are only ever use
 
 = 1.0.16 =
 * If a customer pays for an order after it was cancelled, the order is now put on hold, with a note for you: send the goods, or give the money back. Before, it went to "Processing" and the goods could be sent by themselves. The payment is still recorded on the order.
+* If you cancel an order that was already paid, the note now says that the money is not given back by itself.
 
 = 1.0.15 =
 * If a customer switches an order to another payment method and the card link we emailed is paid anyway, the order now gets a note and you get one email, so you can check it. The same happens when a card payment arrives for an order that is already paid or refunded. The order itself is not changed.
