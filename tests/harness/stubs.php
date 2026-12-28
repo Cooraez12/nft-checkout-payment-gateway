@@ -132,7 +132,7 @@ class WC_Order {
 	public function get_id() { return $this->id; }
 	public function get_status() { return $this->status; }
 	public function has_status($s) { return in_array($this->status, (array) $s, true); }
-	public function update_status($s, $note = '') { $this->status = $s; return true; }
+	public function update_status($s, $note = '') { $this->status = $s; if ($note !== '') $this->notes[] = $note; return true; }
 	public function get_meta($k, $single = true) { return $this->meta[$k] ?? ''; }
 	public function update_meta_data($k, $v) { $this->meta[$k] = $v; }
 	public function delete_meta_data($k) { unset($this->meta[$k]); }
@@ -151,7 +151,10 @@ class WC_Order {
 	public $completes = 0;
 	public function payment_complete($txn = '') { $this->completes++; $this->paid = true; $this->txn = $txn; $this->status = 'processing'; return true; }
 	public function get_transaction_id() { return $this->txn; }
-	public function get_date_paid() { return $this->paid ? time() : null; }
+	private $date_paid = null;
+	public function set_transaction_id($txn) { $this->txn = $txn; }
+	public function set_date_paid($t) { $this->date_paid = $t; }
+	public function get_date_paid() { return $this->date_paid ?? ($this->paid ? time() : null); }
 	public function get_checkout_order_received_url() { return 'https://shop.test/checkout/order-received/' . $this->id . '/?key=' . $this->key; }
 	public function get_edit_order_url() { return 'https://shop.test/wp-admin/post.php?post=' . $this->id; }
 }

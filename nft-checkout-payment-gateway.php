@@ -7,7 +7,7 @@
  * Author URI: https://rt.app/
  * Text Domain: rt-nft-checkout
  * Plugin URI: https://rt.app/developers/
- * Version: 1.0.15
+ * Version: 1.0.16
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
@@ -285,7 +285,7 @@ function rtnfch_cancel_unpaid_order_action($order_id)
 			$order->update_meta_data('_rtnfch_rt_cancel_refused_noted', 'yes');
 			$order->add_order_note(
 				'<strong>NFT Checkout</strong><br><br>' .
-				esc_html__('This order was cancelled while the customer\'s card payment was already going through, so the payment could not be stopped. This order will be updated when RT reports the result; if the payment succeeds, refund it in your RT account.', 'rt-nft-checkout')
+				esc_html__('This order was cancelled while the customer\'s card payment was already going through, so the payment could not be stopped. If the payment succeeds, this order is put on hold: send the goods, or give the money back.', 'rt-nft-checkout')
 			);
 			$order->save();
 		}

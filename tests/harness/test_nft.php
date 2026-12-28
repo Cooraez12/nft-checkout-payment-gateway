@@ -286,6 +286,17 @@ $order = reset_world(); $issue_voucher($order, '123-1', 'v_1'); $order->update_s
 [$code] = $send([]);
 check('X5 a refunded order is not opened again by a card payment', $code === 200 && $order->get_status() === 'refunded' && count($GLOBALS['mails']) === 1, "http $code " . $order->get_status());
 
+echo "== The card payment comes after the shop cancelled the unpaid order (1.0.16)\n";
+$order = reset_world(); $issue_voucher($order, '123-1', 'v_1'); $order->update_status('cancelled');
+$before = count($order->get_notes());
+[$code] = $send([]);
+check('L1 cancelled order, then paid: on hold and recorded as paid, nothing is sent', $code === 200 && $order->get_status() === 'on-hold' && $order->completes === 0 && $order->get_date_paid() && rtnfch_pay_ids_match($order->get_transaction_id(), UUID), "http $code " . $order->get_status());
+check('L2 ... one note that says what to do', count($order->get_notes()) === $before + 1 && str_contains(implode(array_slice($order->get_notes(), -1)), 'Send the goods, or give the money back'));
+$GLOBALS['transients'] = []; [$code] = $send(['sent_at' => 'next day']);
+check('L3 the same message a day later: on hold, no second note', $code === 200 && $order->get_status() === 'on-hold' && count($order->get_notes()) === $before + 1, "http $code " . $order->get_status());
+$order->update_status('completed'); $GLOBALS['transients'] = []; $send(['sent_at' => 'later']);
+check('L4 ... and after the owner completed it: stays completed', $order->get_status() === 'completed' && count($order->get_notes()) === $before + 1, $order->get_status());
+
 echo "== Retry payment: status lookup asks about the newest payment\n";
 $order = reset_world(); $GLOBALS["http"] = $sync_http;
 $issue_voucher($order, '123-1', 'v_1');

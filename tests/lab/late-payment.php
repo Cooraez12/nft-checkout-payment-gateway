@@ -131,8 +131,6 @@ check('B9 an order that never had a card link: refused', $c === 401, (string) $c
 echo "== C. Relatives\n";
 $o = order(); pay($o); $x = fresh($o); $x->set_total('30.00'); $x->save(); $n = count(notes($o)); [$c] = msg($o, 'success', $A());
 check('C1 price changed after the link, old amount paid: not marked paid, one note', !fresh($o)->is_paid() && count(notes($o)) - $n === 1, "$c notes+" . (count(notes($o)) - $n) . ' ' . fresh($o)->get_status());
-$o = order(); pay($o); age($o, 120); timer(); $n = count(notes($o)); [$c] = msg($o, 'success', $A()); $f = fresh($o);
-check('C2 cancelled for not paying, then the card payment arrives: order is paid and says so', $c === 200 && $f->get_status() === 'processing' && count(notes($o, 'completed successfully')) === 1, "$c " . $f->get_status());
 $o = order(2); pay($o); $u = $A(); msg($o, 'success', $u); $s = stock(); wc_create_refund(['order_id' => $o->get_id(), 'amount' => '25.00', 'restock_items' => false]); $st = fresh($o)->get_status(); [$c] = msg($o, 'success', $u); [$c2] = msg($o, 'failed', $u);
 check('C3 paid, refunded, the old messages come again: stays refunded', $st === 'refunded' && fresh($o)->get_status() === 'refunded' && stock() === $s, "$c $c2 " . fresh($o)->get_status());
 $n = count(notes($o)); [$c] = msg($o, 'success', $A());
@@ -151,5 +149,39 @@ $o = order(2); pay($o); $u1 = $A(); msg($o, 'pending', $u1); pay(fresh($o)); [$c
 check('C9 same order placed twice: the same link is shown, one voucher', count(array_filter($GLOBALS['rt']['log'], fn($l) => $l[0] === 'send')) === 1);
 $o = order(1); pay($o); msg($o, 'success', $A()); check('C10 paid order: stock goes down once', stock() === 0);
 $r = pay(fresh($o)); check('C11 a paid order gets no second link', $r['result'] === 'failure' && count(array_filter($GLOBALS['rt']['log'], fn($l) => $l[0] === 'send')) === 1);
+
+echo "== D. The card payment comes after the shop cancelled the unpaid order (1.0.16)\n";
+$GLOBALS['ship'] = 0; foreach (['woocommerce_payment_complete', 'woocommerce_order_status_processing', 'woocommerce_order_status_completed'] as $h) add_action($h, function () { $GLOBALS['ship']++; });
+$forget = function () { global $wpdb; $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '%rtnfch_event_%'"); wp_cache_flush(); }; // a day passes
+$rtnotes = fn($o) => array_values(array_filter(notes($o), fn($t) => !preg_match('/^(Stock levels|Email |<strong>NFT Checkout<\/strong><br><br>The (order was cancelled|customer did not pay))/', $t)));
+$late = function ($stock = 2) use ($A) { $o = order($stock); pay($o); age($o, 120); timer(); $GLOBALS['mails'] = []; $GLOBALS['ship'] = 0; return [$o, $A()]; };
+[$o, $u] = $late(); $was = fresh($o)->get_status(); $free = stock(); $n = count($rtnotes($o)); [$c, $why] = msg($o, 'success', $u); $f = fresh($o); $said = $rtnotes($o);
+check('D1 cancelled for not paying, then paid: on hold, not processing', $was === 'cancelled' && $c === 200 && $f->get_status() === 'on-hold', "$was $c $why " . $f->get_status());
+check('D2 ... the payment stays recorded: paid date and payment number', $f->get_date_paid() && rtnfch_pay_ids_match($f->get_transaction_id(), $u) && $f->get_meta('_rtnfch_payment_success') === 'yes');
+check('D3 ... no step that sends goods started', $GLOBALS['ship'] === 0, (string) $GLOBALS['ship']);
+check('D4 ... stock went down once', $free === 2 && stock() === 1, "$free " . stock());
+check('D5 ... one note, it says what to do', count($said) - $n === 1 && count(notes($o, 'Send the goods, or give the money back')) === 1, implode(' | ', array_slice($said, 0, 3)));
+echo '     note: ' . (notes($o, 'Send the goods')[0] ?? '-') . "\n"; foreach ($GLOBALS['mails'] as $m) echo '     mail: ' . (is_array($m['to']) ? implode(',', $m['to']) : $m['to']) . ' | ' . $m['subject'] . "\n";
+$k = count(notes($o)); msg($o, 'success', $u); $forget(); msg($o, 'success', $u); msg($o, 'failed', $u); $forget(); msg($o, 'expired', $u); $loader->sync_pending_orders(); $loader->sync_single_order_status(fresh($o)); $f = fresh($o);
+check('D6 the same message again, and a day later: no second note, still on hold, stock the same', count(notes($o)) === $k && $f->get_status() === 'on-hold' && stock() === 1, (count(notes($o)) - $k) . ' ' . $f->get_status() . ' ' . stock());
+check('D7 the buyer cannot pay it again', !$f->needs_payment() && pay($f)['result'] === 'failure');
+$k = count(notes($o)); msg($o, 'success', $A()); check('D8 a second card payment: one note for the owner, still on hold', fresh($o)->get_status() === 'on-hold' && count(notes($o)) - $k === 1, (count(notes($o)) - $k) . ' ' . fresh($o)->get_status());
+foreach (['processing', 'completed', 'cancelled'] as $i => $next) {
+	[$o, $u] = $late(); msg($o, 'success', $u); $paid = fresh($o)->get_date_paid(); fresh($o)->update_status($next); $s = stock(); $k = count(notes($o)); $forget(); msg($o, 'success', $u); $f = fresh($o);
+	check('D9' . 'abc'[$i] . " the owner sets it to $next, the message comes again: stays, no note, stock right", $f->get_status() === $next && count(notes($o)) === $k && stock() === $s && $s === ($next === 'cancelled' ? 2 : 1) && $paid && $f->get_date_paid() == $paid, $f->get_status() . ' ' . stock());
+}
+[$o, $u] = $late(); msg($o, 'success', $u); wc_create_refund(['order_id' => $o->get_id(), 'amount' => '25.00']); $k = count(notes($o)); $forget(); msg($o, 'success', $u);
+check('D9d the owner gives the money back, the message comes again: stays refunded, no note', fresh($o)->get_status() === 'refunded' && count(notes($o)) === $k, fresh($o)->get_status());
+[$o, $u] = $late(1); wc_update_product_stock(wc_get_product($GLOBALS['product']), 1, 'decrease'); msg($o, 'success', $u);
+check('D10 the last one was sold to somebody else meanwhile: on hold, so nothing is promised', fresh($o)->get_status() === 'on-hold' && $GLOBALS['ship'] === 0, fresh($o)->get_status() . ' stock ' . stock());
+$o = order(2); pay($o); fresh($o)->update_status('cancelled'); $GLOBALS['ship'] = 0; msg($o, 'success', $A()); check('D11 cancelled by hand by the owner, then paid: on hold too', fresh($o)->get_status() === 'on-hold' && $GLOBALS['ship'] === 0, fresh($o)->get_status());
+update_option('woocommerce_rt-nft-checkout_settings', ['order_status' => 'completed'] + get_option('woocommerce_rt-nft-checkout_settings')); [$o, $u] = $late(); msg($o, 'success', $u);
+check('D12 a shop that completes paid orders by itself: still on hold', fresh($o)->get_status() === 'on-hold' && $GLOBALS['ship'] === 0, fresh($o)->get_status()); update_option('woocommerce_rt-nft-checkout_settings', ['order_status' => 'processing'] + get_option('woocommerce_rt-nft-checkout_settings'));
+[$o, $u] = $late(); msg($o, 'success', $u); $f = fresh($o); foreach (['_rtnfch_state', '_rtnfch_payment_success'] as $m) $f->update_meta_data($m, $m === '_rtnfch_state' ? 'pending' : ''); $f->save(); $k = count(notes($o)); $forget(); msg($o, 'success', $u);
+check('D13 the shop stopped half way through the first message: the next one changes nothing', fresh($o)->get_status() === 'on-hold' && count(notes($o)) === $k && $GLOBALS['ship'] === 0, fresh($o)->get_status());
+echo "== E. As before\n";
+$o = order(2); pay($o); $GLOBALS['ship'] = 0; msg($o, 'success', $A()); check('E1 a waiting order is paid: processing, stock down once, success note', fresh($o)->get_status() === 'processing' && stock() === 1 && $GLOBALS['ship'] > 0 && count(notes($o, 'completed successfully')) === 1 && !notes($o, 'Send the goods'), fresh($o)->get_status());
+$o = order(2); pay($o); msg($o, 'failed', $A()); $mid = fresh($o)->get_status(); pay(fresh($o)); msg($o, 'success', $A()); check('E2 a failed order is paid again: processing', $mid === 'failed' && fresh($o)->get_status() === 'processing' && stock() === 1 && !notes($o, 'Send the goods'), "$mid " . fresh($o)->get_status());
+$o = order(2); pay($o); fresh($o)->update_status('on-hold'); msg($o, 'success', $A()); check('E3 an unpaid order the owner put on hold is paid: processing', fresh($o)->get_status() === 'processing' && stock() === 1, fresh($o)->get_status());
 
 echo "\n{$GLOBALS['all']} checks, {$GLOBALS['bad']} failed\n";

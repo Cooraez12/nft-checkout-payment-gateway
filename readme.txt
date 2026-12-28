@@ -6,7 +6,7 @@ Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 6.5.4
 WC tested up to: 11.4
-Stable tag: 1.0.15
+Stable tag: 1.0.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,9 @@ Your secret API keys are stored in your WordPress database and are only ever use
 
 == Changelog ==
 
+= 1.0.16 =
+* If a customer pays for an order after it was cancelled, the order is now put on hold, with a note for you: send the goods, or give the money back. Before, it went to "Processing" and the goods could be sent by themselves. The payment is still recorded on the order.
+
 = 1.0.15 =
 * If a customer switches an order to another payment method and the card link we emailed is paid anyway, the order now gets a note and you get one email, so you can check it. The same happens when a card payment arrives for an order that is already paid or refunded. The order itself is not changed.
 * An order whose payment link ran out is now cancelled after your "Hold stock" time, like other unpaid orders. Before, it stayed open and could be paid later at its old price. Orders you create by hand stay open.
@@ -202,6 +205,9 @@ Your secret API keys are stored in your WordPress database and are only ever use
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.16 =
+A cancelled order that is paid late is now put on hold, so you decide what to do. No settings change.
 
 = 1.0.15 =
 You are told when a card payment arrives for an order that no longer needs it. Old unpaid orders are cancelled on time. No settings change.
