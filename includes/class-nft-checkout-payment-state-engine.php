@@ -252,6 +252,11 @@ class RTNFCH_State_Engine
             default      => null
         };
 
+        // A closed order stays closed: "failed" would let it be paid again at its old price.
+        if ($state !== 'success' && $order->has_status('cancelled')) {
+            $wc_status = null;
+        }
+
         if ($wc_status) {
             if ($state === 'success') {
                 // payment_complete() records the transaction id and paid date,
@@ -543,8 +548,9 @@ class RTNFCH_State_Engine
         $wc_status = $order->get_status();
 
         // NFT-07: a paid order is paid, whatever this plugin last recorded and
-        // however it was paid. Nothing may move it down again.
-        if (in_array($wc_status, ['processing', 'completed'], true) || $order->is_paid()) {
+        // however it was paid. Nothing may move it down again. A refunded order
+        // was paid too, and is not opened again.
+        if (in_array($wc_status, ['processing', 'completed', 'refunded'], true) || $order->is_paid()) {
             return 'success';
         }
 

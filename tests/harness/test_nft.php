@@ -266,6 +266,26 @@ const UUID_C = '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a';
 [$code, $data] = $send(['pay_id' => base64_encode(UUID_C), 'sent_at' => 'dup']);
 check('R7 second payment under an unknown id on a paid order -> 200, note + email, paid once', $code === 200 && ($data['engine_reason'] ?? '') === 'duplicate_payment_flagged' && $order->get_status() === 'processing' && count($GLOBALS['mails']) === 1, "http $code mails=" . count($GLOBALS['mails']));
 
+echo "== Card money for an order that cannot take it (1.0.15)\n";
+$order = reset_world();
+$issue_voucher($order, '123-1', 'v_1');
+$order->method = 'bacs'; $order->update_status('on-hold');
+$before = count($order->get_notes());
+[$code, $data] = $send(['amount' => '88.00']);
+$send(['amount' => '88.00', 'sent_at' => 'again']);
+check('X1 order moved to another payment method, card link paid: one note, one email, order unchanged', $code === 200 && count($order->get_notes()) === $before + 1 && count($GLOBALS['mails']) === 1 && $order->get_status() === 'on-hold' && $order->completes === 0, "http $code " . ($data['engine_reason'] ?? ''));
+[$code] = webhook([], ['X-Timestamp' => (string) time(), 'X-Signature' => str_repeat('0', 64)], json_encode($good));
+check('X2 the same without a valid signature is refused', $code === 401 && count($order->get_notes()) === $before + 1, "http $code");
+$order = reset_world(); $order->method = 'bacs';
+[$code] = $send([]);
+check('X3 an order that never had a card link is refused', $code === 401, "http $code");
+$order = reset_world(); $issue_voucher($order, '123-1', 'v_1'); $order->update_status('cancelled');
+[$code] = $send(['order_status' => 'failed', 'payment_status' => 'failed']);
+check('X4 a declined card reported after the order was cancelled: stays cancelled', $code === 200 && $order->get_status() === 'cancelled', "http $code " . $order->get_status());
+$order = reset_world(); $issue_voucher($order, '123-1', 'v_1'); $order->update_status('refunded');
+[$code] = $send([]);
+check('X5 a refunded order is not opened again by a card payment', $code === 200 && $order->get_status() === 'refunded' && count($GLOBALS['mails']) === 1, "http $code " . $order->get_status());
+
 echo "== Retry payment: status lookup asks about the newest payment\n";
 $order = reset_world(); $GLOBALS["http"] = $sync_http;
 $issue_voucher($order, '123-1', 'v_1');

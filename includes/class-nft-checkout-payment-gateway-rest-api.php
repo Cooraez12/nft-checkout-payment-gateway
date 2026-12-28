@@ -148,12 +148,14 @@ class RTNFCH_GATEWAY_REST_API
 	 */
 	/**
 	 * NFT-02: write one note and send one email the first time RT reports a
-	 * second completed payment for an order that is already paid.
+	 * completed payment that this order cannot take: it is already paid, it was
+	 * refunded, or the customer moved to another payment method.
 	 *
 	 * @param WC_Order $order
 	 * @param string   $pay_id
+	 * @param array    $data   RT's signed message.
 	 */
-	private function rtnfch_flag_second_payment($order, $pay_id)
+	private function rtnfch_flag_extra_payment($order, $pay_id, array $data)
 	{
 		$flagged = $order->get_meta('_rtnfch_duplicate_payments');
 		$flagged = is_array($flagged) ? array_values(array_filter($flagged, 'is_string')) : [];
@@ -163,8 +165,17 @@ class RTNFCH_GATEWAY_REST_API
 		$flagged[] = $pay_id;
 		$order->update_meta_data('_rtnfch_duplicate_payments', $flagged);
 
-		$note = __('The customer has paid for this order twice. The order was not changed. Refund the extra payment in your RT account.', 'rt-nft-checkout');
-		$order->add_order_note($note);
+		$twice = $order->is_paid() && rtnfch_is_gateway_order($order) && $order->get_meta('_rtnfch_payment_success') === 'yes';
+		$ids   = rtnfch_pay_id_variants($pay_id);
+		$note  = $twice
+			? __('The customer has paid for this order twice. The order was not changed. Refund the extra payment in your RT account.', 'rt-nft-checkout')
+			: sprintf(
+				/* translators: 1: amount and currency, 2: RT payment id */
+				__('A card payment of %1$s arrived in your RT account for this order (payment %2$s), but the order was already paid, refunded or moved to another payment method. The order was not changed. Check it before shipping. If this payment is not needed, refund it in your RT account.', 'rt-nft-checkout'),
+				rtnfch_format_amount($data['amount'] ?? 0) . ' ' . sanitize_text_field((string) ($data['curr_code'] ?? $order->get_currency())),
+				(string) end($ids)
+			);
+		$order->add_order_note(esc_html($note));
 		$order->save();
 
 		$recipient = get_option('admin_email');
@@ -173,7 +184,7 @@ class RTNFCH_GATEWAY_REST_API
 				$recipient,
 				sprintf(
 					/* translators: %s: order number */
-					__('Order #%s was paid twice', 'rt-nft-checkout'),
+					$twice ? __('Order #%s was paid twice', 'rt-nft-checkout') : __('Check the card payment for order #%s', 'rt-nft-checkout'),
 					$order->get_order_number()
 				),
 				$note . "\n\n" . admin_url('admin.php?page=wc-orders&action=edit&id=' . $order->get_id())
@@ -209,12 +220,18 @@ class RTNFCH_GATEWAY_REST_API
 				!$order ||
 				empty($provided_key) ||
 				!hash_equals($order->get_order_key(), $provided_key) ||
-				!rtnfch_is_gateway_order($order)
+				(!rtnfch_is_gateway_order($order) && !rtnfch_order_vouchers($order))
 			) {
 				return new WP_REST_Response([
 					'success' => false,
 					'message' => 'Invalid request'
 				], 403);
+			}
+
+			// The customer moved to another payment method: nothing here to check.
+			if (!rtnfch_is_gateway_order($order)) {
+				wp_safe_redirect($order->get_checkout_order_received_url());
+				exit;
 			}
 
 			// Ensure session recognizes this order for Safari/cookies
@@ -297,7 +314,9 @@ class RTNFCH_GATEWAY_REST_API
 		);
 
 		$order = ($order_id > 0) ? wc_get_order($order_id) : false;
-		if ($order_id <= 0 || !$order || !rtnfch_is_gateway_order($order)) {
+		// An order moved to another payment method still has the link RT sent for it.
+		$moved = $order && !rtnfch_is_gateway_order($order);
+		if ($order_id <= 0 || !$order || ($moved && !rtnfch_order_vouchers($order))) {
 			return new WP_REST_Response([
 				'success'    => false,
 				'error_code' => 'INVALID_WEBHOOK_SIGNATURE',
@@ -338,32 +357,32 @@ class RTNFCH_GATEWAY_REST_API
 		// payment email, the payment that follows carries a new id. This
 		// message is signed with the order's own account secret, so it may
 		// introduce that id (see rtnfch_may_learn_new_pay_id()).
-		$id_is_known = false;
-		foreach ($known_ids as $known_id) {
-			if (rtnfch_pay_ids_match($known_id, $pay_id)) {
-				$id_is_known = true;
-				break;
-			}
-		}
+		$is_paid_news = RTNFCH_State_Engine::map_status($api_order_status) === 'success';
 
-		// NFT-02: a second payment for an order that is already paid. The order
-		// is never paid twice; the shop owner is told so the extra payment can
-		// be refunded, and RT is told the message was received.
-		if (
-			!$id_is_known && $pay_id !== '' && $order->is_paid() &&
-			RTNFCH_State_Engine::map_status($api_order_status) === 'success'
-		) {
-			$second = rtnfch_verify_payment_claim($order, $data, $pay_id, $known_ids, true, $account ? (int) $account['is_sandbox'] : null, true);
-			if (!is_wp_error($second)) {
-				$this->rtnfch_flag_second_payment($order, $pay_id);
+		// NFT-02: money for an order that cannot take it: already paid, refunded,
+		// or moved to another payment method. The order is never paid twice; the
+		// shop owner is told so the extra payment can be refunded, and RT is told
+		// the message was received. The payment that did pay the order is no news.
+		if ($is_paid_news && $pay_id !== '' && ($moved || $order->is_paid() || $order->has_status('refunded'))) {
+			$paid_by = $order->get_meta('_rtnfch_payment_success') === 'yes' ? (string) $order->get_meta('_rtnfch_pay_id') : '';
+			if (!rtnfch_pay_ids_match($paid_by, $pay_id) && !rtnfch_pay_ids_match($order->get_transaction_id(), $pay_id)) {
+				$this->rtnfch_flag_extra_payment($order, $pay_id, $data);
 				return new WP_REST_Response([
 					'success'       => true,
-					'message'       => 'Second payment recorded for review.',
+					'message'       => 'Extra payment recorded for review.',
 					'state'         => 'success',
 					'order_status'  => $order->get_status(),
 					'engine_reason' => 'duplicate_payment_flagged',
 				], 200);
 			}
+		}
+		if ($moved) {
+			return new WP_REST_Response([
+				'success'       => true,
+				'message'       => 'The order uses another payment method; order unchanged.',
+				'order_status'  => $order->get_status(),
+				'engine_reason' => 'other_payment_method',
+			], 200);
 		}
 
 		$claim = rtnfch_verify_payment_claim(
@@ -380,6 +399,10 @@ class RTNFCH_GATEWAY_REST_API
 				'code'     => $claim->get_error_code(),
 				'received' => $pay_id,
 			]);
+			// Money arrived but not as this order asks (a changed price): say so on the order.
+			if ($is_paid_news && $loader) {
+				$loader->rtnfch_note_sync_mismatch($order, $claim->get_error_message());
+			}
 			return new WP_REST_Response([
 				'success' => false,
 				'message' => $claim->get_error_message(),

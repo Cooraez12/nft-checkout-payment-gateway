@@ -435,6 +435,26 @@ function rtnfch_pay_ids_match($a, $b)
 }
 
 /**
+ * Whether RT may be asked about this order again. Kept outside the order:
+ * saving an order restarts WooCommerce's hold time, so an unpaid order that is
+ * checked often would never be closed.
+ *
+ * @param int    $order_id
+ * @param string $who     Which check: cron, admin or customer.
+ * @param int    $seconds Least time between two checks.
+ * @return bool
+ */
+function rtnfch_sync_due($order_id, $who, $seconds)
+{
+	$key = 'rtnfch_sync_' . $who . '_' . (int) $order_id;
+	if (get_transient($key)) {
+		return false;
+	}
+	set_transient($key, 1, $seconds);
+	return true;
+}
+
+/**
  * A plain sentence for an order note about what RT says of a payment.
  *
  * @param string $state Engine state word.

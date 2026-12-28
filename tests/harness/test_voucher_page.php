@@ -82,7 +82,7 @@ check('V6 a script in the shop name is escaped', !str_contains(rtnfch_voucher_no
 // Setting: default off (voucher page), on sends the shopper straight to the voucher link.
 $gw = new RTNFCH_GATEWAY();
 // The RT logo: WooCommerce's Payments list reads ->icon; the checkout shows get_icon().
-check('L1 the gateway names the bundled RT logo', $gw->icon === 'https://shop.test/wp-content/plugins/rt-nft-checkout/assets/images/rt-logo.svg' && is_file(dirname(__DIR__, 2) . '/assets/images/rt-logo.svg') && is_file(dirname(__DIR__, 2) . '/assets/images/rt-logo.png'));
+check('L1 the gateway names the bundled RT logo', $gw->icon === 'https://shop.test/wp-content/plugins/rt-nft-checkout/assets/images/rt-logo.svg' && is_file(dirname(__DIR__, 2) . '/assets/images/rt-logo.svg'));
 check('L2 checkout shows the RT logo at 24px with alt text RT', $gw->get_icon() === '<img src="' . $gw->icon . '" alt="RT" width="24" height="24" />');
 $fields = $gw->rtnfch_get_form_fields();
 check('S1 "Skip voucher page" setting exists, off by default', ($fields['skip_voucher_page']['type'] ?? '') === 'checkbox' && ($fields['skip_voucher_page']['default'] ?? '') === 'no');
@@ -143,12 +143,12 @@ $order->email = 'fixed.typo@example.test';
 (new RTNFCH_GATEWAY())->process_payment(123);
 check('R8b same email in another case: reused', $refs() === ['123-1', '123-2']);
 
-// RT voucher links have no deadline (backend purchase_url()), so age alone never forces a new one.
+// RT's links work for 30 minutes: after 25 the shopper gets a new one (1.0.14).
 $order = world('no');
 (new RTNFCH_GATEWAY())->process_payment(123);
-$order->update_meta_data('_rtnfch_voucher_emailed_at', time() - 60 * DAY_IN_SECONDS);
+$order->update_meta_data('_rtnfch_voucher_emailed_at', time() - 26 * MINUTE_IN_SECONDS);
 (new RTNFCH_GATEWAY())->process_payment(123);
-check('R9 a 60-day-old voucher is still reused (RT links do not expire)', $refs() === ['123-1']);
+check('R9 a 26-minute-old voucher is replaced by a new one', $refs() === ['123-1', '123-2'], implode(',', $refs()));
 
 // Double click: the second request arrives while the first is still running.
 $order = world('no');

@@ -6,7 +6,7 @@ Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 6.5.4
 WC tested up to: 11.4
-Stable tag: 1.0.14
+Stable tag: 1.0.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,13 @@ Your secret API keys are stored in your WordPress database and are only ever use
 
 == Changelog ==
 
+= 1.0.15 =
+* If a customer switches an order to another payment method and the card link we emailed is paid anyway, the order now gets a note and you get one email, so you can check it. The same happens when a card payment arrives for an order that is already paid or refunded. The order itself is not changed.
+* An order whose payment link ran out is now cancelled after your "Hold stock" time, like other unpaid orders. Before, it stayed open and could be paid later at its old price. Orders you create by hand stay open.
+* Our payment checks no longer restart the "Hold stock" time, so unpaid orders are cancelled on time.
+* A cancelled order stays cancelled when a declined card is reported late, and a refunded order stays refunded.
+* If the order total changed after the link was sent and the old amount is paid, the order says so straight away.
+
 = 1.0.14 =
 * The RT logo now shows next to RT NFT Checkout in WooCommerce > Settings > Payments and at checkout.
 * A payment link works for 30 minutes. A shopper who comes back later now gets a new link instead of the old one that no longer opens.
@@ -194,6 +201,9 @@ Your secret API keys are stored in your WordPress database and are only ever use
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.15 =
+You are told when a card payment arrives for an order that no longer needs it. Old unpaid orders are cancelled on time. No settings change.
 
 = 1.0.14 =
 Shoppers who come back late get a payment link that works. Easier set-up. No settings change.

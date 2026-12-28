@@ -573,12 +573,9 @@ class RTNFCH_GATEWAY_Loader
 					if ($seen > $max_orders || (microtime(true) - $started) >= $time_budget) {
 						break 2;
 					}
-					$last_attempt = (int) $order->get_meta('_rtnfch_last_sync_attempt');
-					if ($last_attempt > 0 && (time() - $last_attempt) < 15) {
+					if (!rtnfch_sync_due($order->get_id(), 'cron', 15)) {
 						continue;
 					}
-					$order->update_meta_data('_rtnfch_last_sync_attempt', time());
-					$order->save();
 					$result = $this->sync_single_order_status($order);
 					if ($result) {
 						$synced[$order->get_id()] = $result;
@@ -893,7 +890,7 @@ class RTNFCH_GATEWAY_Loader
 	/**
 	 * Record (once) why an RT "paid" status was not applied to the order.
 	 */
-	private function rtnfch_note_sync_mismatch($order, $detail)
+	public function rtnfch_note_sync_mismatch($order, $detail)
 	{
 		RTNFCH_Logger::warning(
 			'[Order #' . $order->get_id() . '] Sync | RT reports paid but ' . $detail . ' Order left unchanged for manual review.',
@@ -1103,12 +1100,9 @@ class RTNFCH_GATEWAY_Loader
 		if (!$order->has_status(['pending', 'on-hold'])) {
 			return;
 		}
-		$last_sync = (int) $order->get_meta('_rtnfch_last_admin_sync');
-		if (time() - $last_sync < 60) {
+		if (!rtnfch_sync_due($order->get_id(), 'admin', 60)) {
 			return;
 		}
-		$order->update_meta_data('_rtnfch_last_admin_sync', time());
-		$order->save();
 
 		$this->rtnfch_schedule_async_sync($order->get_id());
 	}
@@ -1224,12 +1218,9 @@ class RTNFCH_GATEWAY_Loader
 		if (!$order->has_status(['pending', 'on-hold'])) {
 			return;
 		}
-		$last_sync = (int) $order->get_meta('_rtnfch_last_customer_sync');
-		if (time() - $last_sync < 15) {
+		if (!rtnfch_sync_due($order->get_id(), 'customer', 15)) {
 			return;
 		}
-		$order->update_meta_data('_rtnfch_last_customer_sync', time());
-		$order->save();
 
 		$this->sync_single_order_status($order);
 	}

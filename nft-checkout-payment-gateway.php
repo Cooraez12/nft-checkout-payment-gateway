@@ -7,7 +7,7 @@
  * Author URI: https://rt.app/
  * Text Domain: rt-nft-checkout
  * Plugin URI: https://rt.app/developers/
- * Version: 1.0.14
+ * Version: 1.0.15
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
@@ -74,6 +74,49 @@ add_action('template_redirect', 'rtnfch_handle_resend_voucher_post', 20);
 
 add_action('woocommerce_order_status_cancelled', 'rtnfch_cancel_unpaid_order_action', 10, 1);
 add_action('woocommerce_order_status_failed', 'rtnfch_cancel_unpaid_order_action', 10, 1);
+
+// After WooCommerce's own unpaid-order job.
+add_action('woocommerce_cancel_unpaid_orders', 'rtnfch_close_expired_orders', 20);
+
+/**
+ * WooCommerce closes unpaid "pending" orders after the shop's hold time, but
+ * never a "failed" one. An order whose payment link ran out is "failed", so it
+ * could be paid at its old price for ever. Close it by the shop's same rule.
+ */
+function rtnfch_close_expired_orders()
+{
+	$hold = (int) get_option('woocommerce_hold_stock_minutes', '60');
+	if ($hold < 1 || get_option('woocommerce_manage_stock') !== 'yes') {
+		return;
+	}
+
+	$started = time();
+	foreach (rtnfch_gateway_ids() as $gateway_id) {
+		$orders = wc_get_orders([
+			'status'         => 'failed',
+			'payment_method' => $gateway_id,
+			'date_modified'  => '<' . ($started - $hold * MINUTE_IN_SECONDS),
+			'meta_key'       => '_rtnfch_state', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_value'     => 'expired', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			'limit'          => -1,
+			'return'         => 'ids',
+		]);
+		foreach ($orders as $order_id) {
+			// Every closed order is one call to RT; the next run takes the rest.
+			if (time() - $started > 20) {
+				return;
+			}
+			$order = wc_get_order($order_id);
+			if (!$order instanceof WC_Order || !$order->has_status('failed')) {
+				continue; // the customer is trying again
+			}
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own filter, asked the way WooCommerce asks it.
+			if (apply_filters('woocommerce_cancel_unpaid_order', in_array($order->get_created_via(), ['checkout', 'store-api'], true), $order)) {
+				$order->update_status('cancelled', __('The payment link ran out and nobody paid in time.', 'rt-nft-checkout'));
+			}
+		}
+	}
+}
 
 /**
  * NFT-12: the order-received URL is decided from what the order already
