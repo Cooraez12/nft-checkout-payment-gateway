@@ -435,6 +435,20 @@ function rtnfch_pay_ids_match($a, $b)
 }
 
 /**
+ * Whether this order was paid at some time: also when the shop refunded it, or
+ * cancelled it after the payment. Such an order never opens again by itself.
+ *
+ * @param WC_Order $order
+ * @return bool
+ */
+function rtnfch_was_paid($order)
+{
+	return $order->is_paid()
+		|| $order->has_status(['processing', 'completed', 'refunded'])
+		|| ($order->has_status('cancelled') && $order->get_date_paid());
+}
+
+/**
  * Whether RT may be asked about this order again. Kept outside the order:
  * saving an order restarts WooCommerce's hold time, so an unpaid order that is
  * checked often would never be closed.

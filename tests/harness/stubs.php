@@ -151,6 +151,7 @@ class WC_Order {
 	public $completes = 0;
 	public function payment_complete($txn = '') { $this->completes++; $this->paid = true; $this->txn = $txn; $this->status = 'processing'; return true; }
 	public function get_transaction_id() { return $this->txn; }
+	public function get_date_paid() { return $this->paid ? time() : null; }
 	public function get_checkout_order_received_url() { return 'https://shop.test/checkout/order-received/' . $this->id . '/?key=' . $this->key; }
 	public function get_edit_order_url() { return 'https://shop.test/wp-admin/post.php?post=' . $this->id; }
 }

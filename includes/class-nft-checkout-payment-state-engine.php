@@ -548,9 +548,9 @@ class RTNFCH_State_Engine
         $wc_status = $order->get_status();
 
         // NFT-07: a paid order is paid, whatever this plugin last recorded and
-        // however it was paid. Nothing may move it down again. A refunded order
-        // was paid too, and is not opened again.
-        if (in_array($wc_status, ['processing', 'completed', 'refunded'], true) || $order->is_paid()) {
+        // however it was paid. Nothing may move it down again. An order that was
+        // refunded, or cancelled after it was paid, is not opened again.
+        if (rtnfch_was_paid($order)) {
             return 'success';
         }
 

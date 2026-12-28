@@ -141,6 +141,9 @@ $o = order(); pay($o); $x = fresh($o); $x->update_status('processing'); wc_creat
 check('C5 marked paid by hand, refunded, then the card link is paid: stays refunded, one note', $before === 'refunded' && fresh($o)->get_status() === 'refunded' && count(notes($o)) - $n === 1, "$c " . fresh($o)->get_status() . ' notes+' . (count(notes($o)) - $n));
 $o = order(); pay($o); $x = fresh($o); $x->update_status('processing'); wc_create_refund(['order_id' => $o->get_id(), 'amount' => '25.00']); msg($o, 'expired', $A());
 check('C6 ... or the link runs out: stays refunded', fresh($o)->get_status() === 'refunded', fresh($o)->get_status());
+$o = order(2); pay($o); $u = $A(); msg($o, 'success', $u); fresh($o)->update_status('cancelled'); $s = stock(); $GLOBALS['wpdb']->query("DELETE FROM {$GLOBALS['wpdb']->options} WHERE option_name LIKE '%rtnfch_event_%'"); msg($o, 'success', $u);
+check('C6a paid, then cancelled by the shop, the same message comes a day later: stays cancelled', fresh($o)->get_status() === 'cancelled' && stock() === $s, fresh($o)->get_status());
+$n = count(notes($o)); msg($o, 'success', $A()); check('C6b ... a second card payment: stays cancelled, one note', fresh($o)->get_status() === 'cancelled' && count(notes($o)) - $n === 1, fresh($o)->get_status());
 $o = order(2); pay($o); $u1 = $A(); msg($o, 'pending', $u1); msg($o, 'failed', $u1); pay(fresh($o)); $u2 = $A(); msg($o, 'success', $u2); $s = stock(); $n = count(notes($o)); [$c, $why] = msg($o, 'success', $u1);
 check('C7 two links, both paid: paid once, one note about the second', fresh($o)->get_status() === 'processing' && stock() === $s && count(notes($o)) - $n === 1, "$c $why notes+" . (count(notes($o)) - $n));
 $n = count(notes($o)); msg($o, 'success', $u2); check('C8 the paying message again: no note', count(notes($o)) === $n);

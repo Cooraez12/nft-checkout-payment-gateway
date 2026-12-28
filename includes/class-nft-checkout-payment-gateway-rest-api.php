@@ -149,7 +149,8 @@ class RTNFCH_GATEWAY_REST_API
 	/**
 	 * NFT-02: write one note and send one email the first time RT reports a
 	 * completed payment that this order cannot take: it is already paid, it was
-	 * refunded, or the customer moved to another payment method.
+	 * refunded or cancelled after it was paid, or the customer moved to another
+	 * payment method.
 	 *
 	 * @param WC_Order $order
 	 * @param string   $pay_id
@@ -171,7 +172,7 @@ class RTNFCH_GATEWAY_REST_API
 			? __('The customer has paid for this order twice. The order was not changed. Refund the extra payment in your RT account.', 'rt-nft-checkout')
 			: sprintf(
 				/* translators: 1: amount and currency, 2: RT payment id */
-				__('A card payment of %1$s arrived in your RT account for this order (payment %2$s), but the order was already paid, refunded or moved to another payment method. The order was not changed. Check it before shipping. If this payment is not needed, refund it in your RT account.', 'rt-nft-checkout'),
+				__('A card payment of %1$s arrived in your RT account for this order (payment %2$s), but the order was already paid, refunded, cancelled or moved to another payment method. The order was not changed. Check it before shipping. If this payment is not needed, refund it in your RT account.', 'rt-nft-checkout'),
 				rtnfch_format_amount($data['amount'] ?? 0) . ' ' . sanitize_text_field((string) ($data['curr_code'] ?? $order->get_currency())),
 				(string) end($ids)
 			);
@@ -360,10 +361,10 @@ class RTNFCH_GATEWAY_REST_API
 		$is_paid_news = RTNFCH_State_Engine::map_status($api_order_status) === 'success';
 
 		// NFT-02: money for an order that cannot take it: already paid, refunded,
-		// or moved to another payment method. The order is never paid twice; the
+		// cancelled after it was paid, or moved to another payment method. The order is never paid twice; the
 		// shop owner is told so the extra payment can be refunded, and RT is told
 		// the message was received. The payment that did pay the order is no news.
-		if ($is_paid_news && $pay_id !== '' && ($moved || $order->is_paid() || $order->has_status('refunded'))) {
+		if ($is_paid_news && $pay_id !== '' && ($moved || rtnfch_was_paid($order))) {
 			$paid_by = $order->get_meta('_rtnfch_payment_success') === 'yes' ? (string) $order->get_meta('_rtnfch_pay_id') : '';
 			if (!rtnfch_pay_ids_match($paid_by, $pay_id) && !rtnfch_pay_ids_match($order->get_transaction_id(), $pay_id)) {
 				$this->rtnfch_flag_extra_payment($order, $pay_id, $data);

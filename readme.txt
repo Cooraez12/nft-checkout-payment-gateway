@@ -133,6 +133,7 @@ Your secret API keys are stored in your WordPress database and are only ever use
 * An order whose payment link ran out is now cancelled after your "Hold stock" time, like other unpaid orders. Before, it stayed open and could be paid later at its old price. Orders you create by hand stay open.
 * Our payment checks no longer restart the "Hold stock" time, so unpaid orders are cancelled on time.
 * A cancelled order stays cancelled when a declined card is reported late, and a refunded order stays refunded.
+* If you cancel an order after it was paid, a repeated message about that payment no longer opens it again.
 * If the order total changed after the link was sent and the old amount is paid, the order says so straight away.
 
 = 1.0.14 =
