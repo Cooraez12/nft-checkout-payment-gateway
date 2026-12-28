@@ -1066,6 +1066,19 @@ function rtnfch_voucher_link($url)
 }
 
 /**
+ * Whether the payment link saved on the order may still be handed out. RT's
+ * links work for 30 minutes; after 25 the plugin asks for a new one, so no
+ * shopper is sent to a link that ends while they pay.
+ *
+ * @param WC_Order $order
+ * @return bool
+ */
+function rtnfch_voucher_is_fresh($order)
+{
+	return time() - (int) $order->get_meta('_rtnfch_voucher_emailed_at') < 25 * MINUTE_IN_SECONDS;
+}
+
+/**
  * Whether the merchant turned on "Skip voucher page": the customer goes
  * straight to the voucher link after checkout. Off by default.
  *
@@ -1146,8 +1159,11 @@ function rtnfch_order_received_html(array $d)
 		return '<div class="rt-nft-checkout-order-received__row' . ($total ? ' rt-nft-checkout-order-received__row--total' : '') . '"><span>' . esc_html($label) . '</span><span>' . esc_html($value) . '</span></div>';
 	};
 
+	$status = (string) ($d['status'] ?? '');
+	$old    = 'old' === $status; // the emailed link has run out: only a new one helps
+
 	$html  = '<div class="rt-nft-checkout-order-received rt-nft-checkout-order-received--page" role="status">';
-	$html .= '<h2 class="rt-nft-checkout-order-received__title">' . esc_html__('Almost done – check your email', 'rt-nft-checkout') . '</h2>';
+	$html .= '<h2 class="rt-nft-checkout-order-received__title">' . ($old ? esc_html__('Almost done – get a new payment link', 'rt-nft-checkout') : esc_html__('Almost done – check your email', 'rt-nft-checkout')) . '</h2>';
 
 	$html .= '<div class="rt-nft-checkout-order-received__summary">';
 	$html .= $row(__('Order', 'rt-nft-checkout'), '#' . ($d['order_number'] ?? ''));
@@ -1158,15 +1174,17 @@ function rtnfch_order_received_html(array $d)
 	$html .= $row(__('Total', 'rt-nft-checkout'), $d['amount_due'] ?? '', true);
 	$html .= '</div>';
 
-	$html .= rtnfch_voucher_notice_html($d['site_name'] ?? '', $d['email'] ?? '', $d['purchase_url'] ?? '');
+	if (!$old) {
+		$html .= rtnfch_voucher_notice_html($d['site_name'] ?? '', $d['email'] ?? '', $d['purchase_url'] ?? '');
+	}
 
 	$messages = [
 		'sent'    => __('We sent the email again. It can take a few minutes, so check your spam folder too.', 'rt-nft-checkout'),
 		'wait'    => __('We just sent it. Please wait a minute before asking again.', 'rt-nft-checkout'),
 		'expired' => __('This email can no longer be sent again. Go back to the shop and check out again.', 'rt-nft-checkout'),
 		'failed'  => __('We could not send the email again right now. Please try again in a minute.', 'rt-nft-checkout'),
+		'old'     => __('The payment link we emailed you works for 30 minutes only. Press Resend voucher to get a new one.', 'rt-nft-checkout'),
 	];
-	$status = (string) ($d['status'] ?? '');
 	if (isset($messages[$status])) {
 		$html .= '<p class="rt-nft-checkout-order-received__resent">' . esc_html($messages[$status]) . '</p>';
 	}

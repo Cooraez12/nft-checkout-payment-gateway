@@ -2,7 +2,7 @@
 
 /**
  * Plugin Name: RT NFT Checkout
- * Description: Accept card payments in WooCommerce through RT's hosted checkout: the customer receives an e-mail voucher and pays on RT's secure page.
+ * Description: Let shoppers pay by card in WooCommerce. RT emails a secure payment link, the shopper pays on RT's page, and your order updates by itself.
  * Author: RT.app
  * Author URI: https://rt.app/
  * Text Domain: rt-nft-checkout
@@ -12,7 +12,7 @@
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * WC requires at least: 6.5.4
- * WC tested up to: 11.3
+ * WC tested up to: 11.4
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  *

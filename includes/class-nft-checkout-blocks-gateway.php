@@ -58,7 +58,9 @@ class RTNFCH_Blocks_Gateway extends AbstractPaymentMethodType {
 
 	public function get_payment_method_data() {
 		$title       = $this->settings['title'] ?? __('Pay by card', 'rt-nft-checkout');
-		$description = $this->settings['description'] ?? __('Pay securely by card. After you place the order, we email you a secure link from RT to pay.', 'rt-nft-checkout');
+		$default     = __('Pay securely by card. After you place the order, we email you a secure link from RT to pay.', 'rt-nft-checkout');
+		$description = $this->settings['description'] ?? $default;
+		$minimum     = '';
 
 		if (WC()->cart) {
 			$amount   = (float) WC()->cart->get_total('edit');
@@ -75,8 +77,15 @@ class RTNFCH_Blocks_Gateway extends AbstractPaymentMethodType {
 			}
 			if ($gateway && method_exists($gateway, 'get_card_minimum_notice_for_amount')) {
 				$minimum = $gateway->get_card_minimum_notice_for_amount($amount);
-				if ($minimum !== '') $description = '<p class="rt-nft-checkout-minimum" role="alert">' . esc_html($minimum) . '</p>';
 			}
+		}
+
+		// The standard description already says how paying works; a shop's own words may not.
+		$email_notice = $minimum === '' && $description !== $default
+			? __('After you place the order, we email you a secure link to pay by card. Your order is saved until you pay.', 'rt-nft-checkout')
+			: '';
+		if ($minimum !== '') {
+			$description = '<p class="rt-nft-checkout-minimum" role="alert">' . esc_html($minimum) . '</p>';
 		}
 
 		$is_active = $this->is_active();
@@ -91,7 +100,7 @@ class RTNFCH_Blocks_Gateway extends AbstractPaymentMethodType {
 			'show_consent_checkbox' => ($this->settings['show_consent_checkbox'] ?? 'no') === 'yes',
 			'consent_label'         => __('I consent to the collection of my data to process this payment', 'rt-nft-checkout'),
 			'consent_nonce'         => wp_create_nonce('rtnfch_payment'),
-			'email_notice'          => __('After you place the order, we email you a secure link to pay by card. Your order is saved until you pay.', 'rt-nft-checkout'),
+			'email_notice'          => $email_notice,
 		];
 	}
 }

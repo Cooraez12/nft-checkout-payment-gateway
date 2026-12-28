@@ -524,8 +524,8 @@ class RTNFCH_GATEWAY_Loader
 		}
 		if (!$seen) {
 			return $is_sandbox
-				? __('Test mode is on, but no account has sandbox keys. Add sandbox keys to an account, or turn test mode off.', 'rt-nft-checkout')
-				: __('No account has live keys yet. Add live keys to take real payments, or turn test mode on to try it with sandbox keys.', 'rt-nft-checkout');
+				? __('Test mode is on, but this shop has no test keys yet. Press Connect with RT, or turn test mode off.', 'rt-nft-checkout')
+				: __('This shop is not connected for real payments yet. Press Connect with RT, or turn test mode on to try it first.', 'rt-nft-checkout');
 		}
 		return '';
 	}

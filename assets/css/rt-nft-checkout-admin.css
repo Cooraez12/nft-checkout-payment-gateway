@@ -1,3 +1,8 @@
+/* RT blue over the older blue written in the shared Connect box. */
+.rt-connect-button {
+	background: #1f6bff !important;
+}
+
 .rt-nft-checkout-accounts-container {
 	max-width: 600px;
 }
@@ -20,7 +25,7 @@
 
 .rt-nft-checkout-instructions-url,
 .rt-nft-checkout-instructions-url:hover {
-	color: #8264D7;
+	color: #1f6bff;
 }
 
 .rt-nft-checkout-accounts-container .rt-nft-checkout-account {
@@ -61,7 +66,7 @@
 .rt-nft-checkout-accounts-container .empty-account{
 	background: #ffffff;
 	padding: 16px;
-	border-left: 3px solid #8264D7;
+	border-left: 3px solid #1f6bff;
 	font-size: 15px !important;
 	font-weight: 400;
 	margin-bottom: 20px !important;
@@ -97,14 +102,14 @@
 
 .rt-nft-checkout-accounts-container .add-account-btn .rt-nft-checkout-add-account {
 	border-radius: 5px;
-	background: #0A0B21;
-	color: #F5F5F5;
+	background: #fff;
+	color: #1f6bff;
 	font-size: 15px !important;
 	margin: 5px 0;
 	max-width: 204px !important;
 	width: 100%;
 	padding: 11px !important;
-	border: 1px solid #0A0B21;
+	border: 1px solid #1f6bff;
 	height: 42px !important;
 	line-height: 19px !important;
 }
@@ -225,9 +230,9 @@
 }
 
 .rt-nft-checkout-sync-account button {
-	border: 1px solid #8264D7 !important;
-	color: #8264D7 !important;
-	background: #8264D717 !important;
+	border: 1px solid #1f6bff !important;
+	color: #1f6bff !important;
+	background: #1f6bff17 !important;
 	border-radius: 4px;
 	padding: 7px 10px;
 	font-size: 14px;

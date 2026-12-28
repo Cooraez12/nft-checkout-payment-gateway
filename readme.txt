@@ -5,20 +5,104 @@ Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 6.5.4
-WC tested up to: 11.3
+WC tested up to: 11.4
 Stable tag: 1.0.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Accept card payments in WooCommerce through RT's hosted checkout: the customer receives an e-mail voucher and pays on RT's secure page.
+Let shoppers pay by card in WooCommerce. RT emails a secure payment link, the shopper pays on RT's page, and your order updates by itself.
 
 == Description ==
 
-RT NFT Checkout adds a "Pay by card" option to your WooCommerce checkout. When the customer places the order, RT e-mails them a secure payment link; they open it and pay by card on RT's hosted page (app.rt.app). The order stays pending until RT confirms the payment, then moves to Processing (or Completed, as configured).
+RT NFT Checkout adds "Pay by card" to your WooCommerce checkout.
 
-Supports the classic and block checkouts, WooCommerce High-Performance Order Storage, several RT business accounts with priority routing, and a sandbox mode for testing.
+= How it works =
 
-You need an RT business account to use this plugin. Press Connect with RT in the plugin settings, or copy your API keys from your RT dashboard under Developers > API keys.
+1. The shopper chooses Pay by card and places the order.
+2. RT emails the shopper a secure payment link. A button on the order page opens the same link at once.
+3. The shopper pays by credit or debit card on RT's page. Card details never touch your shop.
+4. RT tells your shop that the payment is confirmed, and the order moves to Processing by itself.
+5. You get paid in USDC, a digital dollar, in your RT account.
+
+= What you need =
+
+* An approved RT business account. [Open an account](https://app.rt.app/signup/account-type).
+* A shop address that starts with https.
+* Prices in US dollars. Card payments start at $5.00.
+
+= What you get =
+
+* Set-up with one button, Connect with RT. There are no keys to copy.
+* Test mode, to try everything before real money moves.
+* The block checkout, the classic checkout and High-Performance Order Storage all work.
+* An order is marked paid once, and only after RT has confirmed the exact amount.
+* If you cancel an unpaid order, its payment link stops working.
+
+== Installation ==
+
+1. In WordPress open Plugins > Add New Plugin. Search for "RT NFT Checkout". Press Install Now, then Activate.
+2. Open WooCommerce > Settings > Payments > RT NFT Checkout. Tick "Offer card payment at checkout". To try it first, tick "Use sandbox (test) keys" too.
+3. Press Connect with RT. Sign in to RT and press Connect. You come back to your shop and see "Connected to" and your business name.
+4. Place an order of $5.00 or more in your shop and pay it. In test mode no real money moves.
+5. Finished testing? Untick "Use sandbox (test) keys", press Save changes, then press Connect with RT once more for real payments.
+
+== Frequently Asked Questions ==
+
+= Why is it called NFT Checkout? =
+
+Each card payment is completed with a digital voucher, which is an NFT. The shopper pays the order total by card and gets an NFT confirmation with it. Your shop still delivers the order as usual. Your part as the seller is in RT's [Terms of Service](https://rt.app/terms/).
+
+= Does the shopper need a crypto wallet? =
+
+No. The shopper pays by card. The payment page may ask for a few details to confirm who they are.
+
+= What do I receive? =
+
+USDC, in your RT account. USDC is a digital dollar, designed so that 1 USDC is worth about 1 US dollar. It is usually ready a few minutes after the card payment is confirmed.
+
+= What does it cost? =
+
+The plugin is free. RT takes a fee from each paid order. Your own fees are in your RT account under Settings > Fees.
+
+= What is the smallest order? =
+
+$5.00. For a smaller order the checkout says "Card payments start at $5.00." The shopper can add more or choose another way to pay.
+
+= The shopper got no email. What now? =
+
+The order page has a button that opens the payment at once, and a Resend voucher button that sends the email again. Ask the shopper to look in the spam folder too.
+
+= How long does the payment link work? =
+
+30 minutes. A shopper who comes back later presses Resend voucher on the order page, or checks out again, and gets a new link.
+
+= Why is an order "Pending payment"? =
+
+The shopper has the link but has not paid yet. The order changes by itself when RT confirms the payment.
+
+= How do I refund an order? =
+
+In RT, not in WooCommerce. Open the payment in your RT account and press Request a refund. RT refunds the full amount after checking it; RT's processing fee is not returned. You can ask within 120 days. For anything else, contact RT support. The Refund button in WooCommerce only writes the refund down and does not send money back.
+
+= Why does "Pay by card" not show at checkout? =
+
+Open WooCommerce > Settings > Payments > RT NFT Checkout and check three things. "Offer card payment at checkout" is ticked. The page says "Connected to" and your business name. The label next to your payment account ends with "Connected". Press Check with RT to ask RT again.
+
+= Can I paste API keys instead? =
+
+Yes. In RT open Developers > API keys. In the plugin press Add account, paste the publishable key and the secret key, and press Save changes.
+
+= Where do I get help? =
+
+At https://rt.app/help/ or by email to support@rt.app.
+
+== Screenshots ==
+
+1. "Pay by card" at your checkout.
+2. After the order: the payment link is in the shopper's email and behind the button.
+3. The same two steps on a phone.
+4. The settings page: four short steps and one blue button.
+5. Connected. There were no keys to copy.
 
 == External Services ==
 
@@ -42,38 +126,15 @@ Your secret API keys are stored in your WordPress database and are only ever use
 * Privacy Policy: https://rt.app/privacy/
 * All RT legal terms: https://rt.app/legal/
 
-== Installation ==
-
-1. In WordPress go to Plugins > Add New, search for "RT NFT Checkout" and press Install Now. (Or upload the plugin ZIP under Plugins > Add New > Upload Plugin.)
-2. Activate the plugin. WooCommerce must be active.
-3. Go to WooCommerce > Settings > Payments > RT NFT Checkout and press Connect with RT. Approve in your RT account. Your keys are set up for you.
-4. Turn the payment method on.
-
-Prefer to add keys by hand? Add an account with your RT keys (sandbox keys are enough to test) and press "Check with RT".
-
-== Frequently Asked Questions ==
-
-= How do I obtain API keys? =
-
-Sign in to your RT dashboard and open Developers > API keys. Sandbox (test) keys and live keys are both there.
-
-= Why is my order "Pending payment"? =
-
-The customer has been e-mailed their payment link but has not paid yet. The order moves to Processing (or Completed, as configured) when RT confirms the payment.
-
-= Can I test without taking real payments? =
-
-Yes. Turn on sandbox mode and enter the sandbox keys from your RT dashboard. No real money moves, and test orders are labelled on the order screen. Turn sandbox mode off before taking real orders.
-
-== Screenshots ==
-
-1. The "Pay by card" option at checkout.
-2. The settings screen with a payment account added.
-
 == Changelog ==
 
 = 1.0.14 =
-* The RT logo now shows next to RT NFT Checkout in WooCommerce > Settings > Payments and next to the payment option at checkout (classic and block checkout).
+* The RT logo now shows next to RT NFT Checkout in WooCommerce > Settings > Payments and at checkout.
+* A payment link works for 30 minutes. A shopper who comes back later now gets a new link instead of the old one that no longer opens.
+* While a card payment is being processed, the shopper is not offered another payment link.
+* Easier set-up: the steps are at the top of the settings page, and Connect with RT keeps the boxes you just ticked.
+* Testing first and going live later now uses one payment account, so your settings can always be saved.
+* Tested with WooCommerce 11.4.
 
 = 1.0.13 =
 * Tested with WordPress 7.2.
@@ -118,13 +179,6 @@ Yes. Turn on sandbox mode and enter the sandbox keys from your RT dashboard. No 
 * New name: RT NFT Checkout. Prepared for the WordPress.org plugin directory.
 * Licence is now GPLv2 or later.
 
-= 1.0.4 =
-* Cancelling an order in WooCommerce now cancels its card payment in your RT account too: the e-mail RT sent the customer stops working, whether or not they had opened it. Needs the RT payment service update of the same date (deployed by RT).
-* If the card payment is already going through when you cancel, RT keeps the payment and the order says so.
-
-= 1.0.4 =
-Cancelled orders now show as cancelled in RT and their payment e-mail stops working. No settings change.
-
 = 1.0.3 =
 * Explains the card minimum at checkout instead of hiding the payment method.
 
@@ -140,6 +194,9 @@ Cancelled orders now show as cancelled in RT and their payment e-mail stops work
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.14 =
+Shoppers who come back late get a payment link that works. Easier set-up. No settings change.
 
 = 1.0.10 =
 Shoppers see the "Almost done – check your email" page after checkout, with a Resend voucher button.
@@ -158,7 +215,3 @@ Cancelled orders now show as cancelled in RT and their payment e-mail stops work
 
 = 1.0.5 =
 Renames the plugin's stored data to its own prefix. Settings and orders are moved automatically. Test stores that point at another RT environment should use the rtnfch_api_base filter or the RTNFCH_HOST constant.
-
-== Support ==
-
-For help, visit https://rt.app/help/ or e-mail support@rt.app.

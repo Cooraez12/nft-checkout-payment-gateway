@@ -44,7 +44,7 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 		$this->id                 = self::ID;
 		$this->icon               = plugin_dir_url(RTNFCH_GATEWAY_FILE) . 'assets/images/rt-logo.svg'; // WooCommerce > Payments list and checkout
 		$this->method_title       = __('RT NFT Checkout', 'rt-nft-checkout');
-		$this->method_description = __('Let shoppers pay by card. After placing the order, the shopper gets an email from RT with a secure link to pay. Refunds are made in RT, not here: open the payment in your RT account and refund it there.', 'rt-nft-checkout');
+		$this->method_description = __('Let shoppers pay by card. After placing the order, the shopper gets an email from RT with a secure link to pay.', 'rt-nft-checkout');
 
 		$this->rtnfch_init_form_fields();
 		$this->init_settings();
@@ -692,7 +692,7 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 			$this->admin_notices->rtnfch_add_notice(
 				'no_accounts',
 				'notice notice-warning',
-				__('Add a payment account to accept card payments. Card payment stays hidden at checkout until an account is added and approved.', 'rt-nft-checkout')
+				__('Next, press Connect with RT. Card payment stays hidden at checkout until this shop is connected.', 'rt-nft-checkout')
 			);
 			add_action('admin_notices', [$this->admin_notices, 'display_notices']);
 			return;
@@ -768,11 +768,40 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 	public function rtnfch_get_form_fields() {
 		return apply_filters('rtnfch_woocommerce_gateway_settings_fields_' . $this->id, [
 
+			// The page reads top to bottom in the order of these steps.
+			'instructions' => [
+				'title'       => __('How to set up', 'rt-nft-checkout'),
+				'type'        => 'title',
+				'description' => wp_kses(
+					esc_html__('1. Tick "Offer card payment at checkout". To try it first, tick "Use sandbox (test) keys" too.', 'rt-nft-checkout') . '<br>' .
+					esc_html__('2. Press Connect with RT. Sign in to RT and press Connect. You come back here and there is nothing to copy.', 'rt-nft-checkout') . '<br>' .
+					esc_html__('3. Place an order of $5.00 or more in your shop and pay it. Card payments start at $5.00.', 'rt-nft-checkout') . '<br>' .
+					esc_html__('4. Finished testing? Untick "Use sandbox (test) keys", press Save changes, then press Connect with RT once more for real payments.', 'rt-nft-checkout') . '<br><br>' .
+					'<strong>' . esc_html__('Refunds:', 'rt-nft-checkout') . '</strong> ' .
+					esc_html__('refund a card payment in RT, not in WooCommerce. Open the payment in your RT account and refund it there.', 'rt-nft-checkout'),
+					['strong' => [], 'br' => []]
+				),
+			],
+
 			'enabled' => [
 				'title'   => __('Turn on', 'rt-nft-checkout'),
 				'label'   => __('Offer card payment at checkout', 'rt-nft-checkout'),
 				'type'    => 'checkbox',
 				'default' => 'no',
+			],
+
+			'sandbox' => [
+				'title'       => __('Test mode', 'rt-nft-checkout'),
+				'label'       => __('Use sandbox (test) keys', 'rt-nft-checkout'),
+				'type'        => 'checkbox',
+				'description' => __('While this is on, no real money moves. Turn it off before taking real orders.', 'rt-nft-checkout'),
+				'default'     => 'no',
+			],
+
+			// Connect with RT (1 Dec 2026): keys are set up by one click, never pasted.
+			'rt_connect' => [
+				'title' => __('RT account', 'rt-nft-checkout'),
+				'type'  => 'rt_connect',
 			],
 
 			'title' => [
@@ -789,33 +818,6 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 				'description' => __('A short note shoppers see under the title at checkout.', 'rt-nft-checkout'),
 				'default'     => __('Pay securely by card. After you place the order, we email you a secure link from RT to pay.', 'rt-nft-checkout'),
 				'desc_tip'    => true,
-			],
-
-			// Connect with RT (1 Dec 2026): keys are set up by one click, never pasted.
-			'rt_connect' => [
-				'title' => __('RT account', 'rt-nft-checkout'),
-				'type'  => 'rt_connect',
-			],
-
-			'instructions' => [
-				'title'       => __('How to set up', 'rt-nft-checkout'),
-				'type'        => 'title',
-				'description' => wp_kses(
-					esc_html__('1. Choose Test mode below if you are testing, and press Save changes.', 'rt-nft-checkout') . '<br>' .
-					esc_html__('2. Press Connect with RT above, sign in to RT and press Connect. Your keys are set up for you.', 'rt-nft-checkout') . '<br>' .
-					esc_html__('3. Your payment account appears below. Its status shows when RT has approved it.', 'rt-nft-checkout') . '<br><br>' .
-					'<strong>' . esc_html__('Refunds:', 'rt-nft-checkout') . '</strong> ' .
-					esc_html__('refund a card payment in RT, not in WooCommerce. Open the payment in your RT account and refund it there.', 'rt-nft-checkout'),
-					['a' => ['href' => true, 'target' => true, 'class' => true, 'rel' => true], 'strong' => [], 'br' => []]
-				),
-			],
-
-			'sandbox' => [
-				'title'       => __('Test mode', 'rt-nft-checkout'),
-				'label'       => __('Use sandbox (test) keys', 'rt-nft-checkout'),
-				'type'        => 'checkbox',
-				'description' => __('While this is on, no real money moves. Turn it off before taking real orders.', 'rt-nft-checkout'),
-				'default'     => 'no',
 			],
 
 			'group_id' => [
@@ -874,8 +876,12 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 		if (!$connect) {
 			return '';
 		}
+		// Connected, but shoppers are not offered it yet: say what is left.
+		$left = $connect->status() && 'yes' !== $this->enabled
+			? '<p class="description"><strong>' . esc_html__('One step left:', 'rt-nft-checkout') . '</strong> ' . esc_html__('tick "Offer card payment at checkout" above and press Save changes.', 'rt-nft-checkout') . '</p>'
+			: '';
 		return '<tr valign="top"><th scope="row" class="titledesc">' . esc_html($data['title'] ?? '') . '</th><td class="forminp">'
-			. $connect->box_html() . '</td></tr>';
+			. $connect->box_html() . $left . '</td></tr>';
 	}
 
 	public function generate_accounts_repeater_html($key, $data) {
@@ -920,7 +926,7 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 					<?php endif; ?>
 
 					<?php if (empty($option_value)): ?>
-						<div class="empty-account"><?php esc_html_e('No payment account yet. Press "Add account" and paste your RT keys.', 'rt-nft-checkout'); ?></div>
+						<div class="empty-account"><?php esc_html_e('No payment account yet. Press Connect with RT above and it is added for you. To paste keys by hand, press Add account.', 'rt-nft-checkout'); ?></div>
 					<?php else: ?>
 						<?php foreach (array_values($option_value) as $index => $account): ?>
 							<?php
@@ -1252,8 +1258,9 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 
 			// Placed again with the same total (refresh, back button, second
 			// click): the voucher RT already emailed is still good, so show it
-			// again. No new reference, no second voucher or email.
-			$voucher = $this->rtnfch_reusable_voucher($order);
+			// again. No new reference, no second voucher or email. A link that
+			// is about to run out is replaced, never shown again.
+			$voucher = rtnfch_voucher_is_fresh($order) ? $this->rtnfch_reusable_voucher($order) : null;
 			$reused  = null !== $voucher;
 			if (!$reused) {
 				$voucher = $this->rtnfch_request_voucher_email($order);
@@ -1699,9 +1706,10 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 		// 2. Check if order is already paid/completed/processing with matching amount
 		$is_paid_status       = $order->is_paid() || in_array($order->get_status(), ['completed', 'processing'], true);
 		$payment_success_flag = $order->get_meta('_rtnfch_payment_success') === 'yes';
-		$state_is_success     = $order->get_meta('_rtnfch_state') === 'success';
+		// "processing": RT says the shopper's money is on its way.
+		$state_is_paying      = in_array($order->get_meta('_rtnfch_state'), ['success', 'processing'], true);
 
-		if ($is_paid_status || $payment_success_flag || $state_is_success) {
+		if ($is_paid_status || $payment_success_flag || $state_is_paying) {
 			$recorded_amount = $order->get_meta('_rtnfch_paid_amount');
 			if ($recorded_amount !== '') {
 				if (abs((float) $recorded_amount - $order_total) < 0.01) {
@@ -1740,10 +1748,8 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 		$reference = (string) $order->get_meta('_rtnfch_voucher_reference', true);
 		$link      = rtnfch_voucher_link($order->get_meta('_rtnfch_voucher_purchase_url', true));
 
-		// No age limit: RT's voucher links are signed with no deadline and RT
-		// mints a fresh payment link behind them when the old one has expired
-		// (rt-app-payment-backend wordpress_api/vouchers.py purchase_url(),
-		// voucher_redemption.py needs_fresh_link()).
+		// Age is the caller's question: checkout never reuses an old link
+		// (rtnfch_voucher_is_fresh()), Resend voucher asks RT to renew it.
 		if ($reference === '' || $link === '' || (string) $order->get_meta('_rtnfch_voucher_total', true) !== $this->rtnfch_voucher_total($order)) {
 			return null;
 		}
@@ -2032,9 +2038,17 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 		if (!rtnfch_is_gateway_order($order) || !$order->has_status('pending') || !$order->get_meta('_rtnfch_voucher_emailed_at')) {
 			return;
 		}
+		// The card payment is being processed: WooCommerce's own thank-you page, no link to pay again.
+		if ($order->get_meta('_rtnfch_state') === 'processing') {
+			return;
+		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only: which resend message to show.
 		$status = isset($_GET['rtnfch_resent']) ? sanitize_key(wp_unslash($_GET['rtnfch_resent'])) : '';
+		$fresh  = rtnfch_voucher_is_fresh($order);
+		if (!$fresh && in_array($status, ['', 'sent'], true)) {
+			$status = 'old';
+		}
 
 		// Escaped inside rtnfch_order_received_html().
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -2044,7 +2058,7 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 			'items'        => $this->rtnfch_get_summary_rows($order),
 			'amount_due'   => $this->rtnfch_plain_price($order->get_total(), $order),
 			'site_name'    => wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES),
-			'purchase_url' => rtnfch_voucher_link($order->get_meta('_rtnfch_voucher_purchase_url')),
+			'purchase_url' => $fresh ? rtnfch_voucher_link($order->get_meta('_rtnfch_voucher_purchase_url')) : '',
 			'resend'       => rtnfch_resend_fields($order),
 			'status'       => $status,
 		]);
@@ -2102,6 +2116,7 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 		$link = rtnfch_voucher_link($body['data']['purchase_url'] ?? '');
 		if ($link !== '') {
 			$order->update_meta_data('_rtnfch_voucher_purchase_url', $link);
+			$order->update_meta_data('_rtnfch_voucher_emailed_at', time());
 		}
 		$order->add_order_note(__('The customer asked for the payment email again. RT sent the same voucher again.', 'rt-nft-checkout'));
 		$order->save();
@@ -2355,14 +2370,12 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 
 	public function rtnfch_enqueue_styles_and_scripts() {
 		if (is_checkout()) {
-			$image_url = plugin_dir_url(dirname(__FILE__)) . 'assets/images/loader.gif';
 			// filemtime versions so browsers and page caches drop the old popup script.
 			wp_enqueue_style('rt-nft-checkout-payment-loader-styles', plugins_url('../assets/css/rt-nft-checkout-frontend.css', __FILE__), [], filemtime(plugin_dir_path(__FILE__) . '../assets/css/rt-nft-checkout-frontend.css'), 'all');
 			wp_enqueue_script('rt-nft-checkout-js', plugins_url('../assets/js/rt-nft-checkout.js', __FILE__), ['jquery'], filemtime(plugin_dir_path(__FILE__) . '../assets/js/rt-nft-checkout.js'), true);
 			wp_localize_script('rt-nft-checkout-js', 'rtnfch_params', [
 				'ajax_url'       => admin_url('admin-ajax.php'),
 				'checkout_url'   => wc_get_checkout_url(),
-				'rtnfch_loader' => $image_url,
 				'rtnfch_nonce'  => wp_create_nonce('rtnfch_payment'),
 				'payment_method' => $this->id,
 				'rt_host'        => RTNFCH_HOST,
@@ -2871,6 +2884,23 @@ class RTNFCH_GATEWAY extends WC_Payment_Gateway_CC
 		}
 		$this->accounts = $valid_accounts;
 		return $valid_accounts;
+	}
+
+	/*
+	 * What WooCommerce > Settings > Payments asks a payment method. Not
+	 * connected yet: "Enable" opens the set-up page, instead of "Active" for a
+	 * method shoppers cannot see. Test mode shows as "Test mode".
+	 */
+	public function is_account_connected() {
+		return !empty($this->get_all_accounts());
+	}
+
+	public function needs_setup() {
+		return !$this->is_account_connected();
+	}
+
+	public function is_test_mode() {
+		return $this->sandbox;
 	}
 
 	public function is_available() {

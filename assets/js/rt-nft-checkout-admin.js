@@ -164,6 +164,18 @@ jQuery(document).ready(function ($) {
 			'</div>';
 	}
 
+	/* Connect with RT saves the page first, so a box just ticked is not lost and
+	   RT is asked for the right keys (test or live). */
+	$form.on('click', '.rt-connect-button', function (e) {
+		var url = this.href;
+		e.preventDefault();
+		$(this).text(t.checking);
+		window.onbeforeunload = null;
+		$.post(window.location.href, $form.serialize() + '&save=1').always(function () {
+			window.location.href = url;
+		});
+	});
+
 	/* Add an account. */
 	$(document).on('click', '.rt-nft-checkout-add-account', function (e) {
 		e.preventDefault();

@@ -39,6 +39,18 @@ function rtnfch_connect_save( array $answer ) {
 			break;
 		}
 	}
+	// The same business connected in the other mode (test first, then live): one
+	// account holds both key pairs. Two accounts of one name cannot be saved.
+	$other = $links[ 'live' === $mode ? 'sandbox' : 'live' ] ?? [];
+	if ( null === $index && ! empty( $other['created'] ) ) {
+		foreach ( $accounts as $i => $account ) {
+			if ( ( $account['unique_id'] ?? '' ) === $other['id'] && ( $account['title'] ?? '' ) === $name && '' === ( $account[ $mode . '_public_key' ] ?? '' ) ) {
+				$index   = $i;
+				$created = true;
+				break;
+			}
+		}
+	}
 	if ( null === $index ) {
 		// Last in line: an account the shop set up by hand keeps routing first.
 		$priority = 0;
